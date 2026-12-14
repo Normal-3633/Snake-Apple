@@ -1,0 +1,248 @@
+
+<html>
+<head>
+    <title>SnAckY V1.0</title>
+
+    <style>
+        /* ========== STYLES CSS ========== */
+        input {
+            border: 1px blue dashed;
+            width: 50px;
+            text-align: right;
+        }
+        button {
+            border: 1px blue solid;
+            width: 80px;
+            text-align: center;
+        }
+        body {
+            font-family: Tahoma;
+            font-size: 12px;
+            margin: 0px;
+        }
+        td {
+            font-family: Tahoma;
+            font-size: 12px;
+        }
+        select {
+            font-family: Tahoma;
+            font-size: 12px;
+        }
+        #plateau {
+            position: absolute;
+            width: 372px;
+            height: 225px;
+            background: #C0C0C0;
+        }
+    </style>
+
+    <script>
+        // ========== VARIABLES GLOBALES ==========
+        // Taille d'un élément du serpent (en pixels)
+        const ELEMENT_WIDTH = 12;
+        const ELEMENT_HEIGHT = 14;
+
+        // Taille maximale du plateau de jeu (en pixels)
+        const GAME_AREA_WIDTH = ELEMENT_WIDTH * 30;
+        const GAME_AREA_HEIGHT = ELEMENT_HEIGHT * 15;
+
+        // Position initiale du serpent
+        let snake = [{ "x": ELEMENT_WIDTH * 10, "y": ELEMENT_HEIGHT * 10 }];
+
+        // Directions possibles
+        const LEFT = { "x": -ELEMENT_WIDTH, "y": 0 };
+        const RIGHT = { "x": +ELEMENT_WIDTH, "y": 0 };
+        const UP = { "x": 0, "y": -ELEMENT_HEIGHT };
+        const DOWN = { "x": 0, "y": +ELEMENT_HEIGHT };
+
+        // État du jeu
+        let isGameOver = false;
+        let isPaused = false;
+        let canMove = true;
+        let currentDirection = RIGHT;
+        let snakeLength = 5;
+        let gameSpeed = 50;
+        let playerScore = 0;
+        let foodPosition = {};
+
+        // Timer pour le mouvement automatique
+        let gameTimer;
+
+        // ========== FONCTIONS ==========
+
+        // Initialise le jeu
+        function initGame() {
+            isGameOver = false;
+            isPaused = false;
+            canMove = true;
+            currentDirection = RIGHT;
+            snakeLength = 5;
+            gameSpeed = 50;
+            playerScore = 0;
+            snake = [{ "x": ELEMENT_WIDTH * 10, "y": ELEMENT_HEIGHT * 10 }];
+            document.getElementById("infoScore").value = "0";
+            placeFood();
+            renderGame();
+            moveSnake();
+        }
+
+        // Place la nourriture aléatoirement (hors du serpent)
+        function placeFood() {
+            let isValidPosition = false;
+            while (!isValidPosition) {
+                isValidPosition = true;
+                foodPosition = {
+                    "x": parseInt(Math.random() * 30) * ELEMENT_WIDTH,
+                    "y": parseInt(Math.random() * 15) * ELEMENT_HEIGHT
+                };
+                for (let i = 0; i < snake.length; i++) {
+                    if (foodPosition.x === snake[i].x && foodPosition.y === snake[i].y) {
+                        isValidPosition = false;
+                    }
+                }
+            }
+        }
+
+        // Déplace et fait grandir le serpent
+        function growSnake(snakeArray, direction, maxLength) {
+            // Calcule la nouvelle position de la tête
+            let newHeadX = snakeArray[snakeArray.length - 1].x + direction.x;
+            let newHeadY = snakeArray[snakeArray.length - 1].y + direction.y;
+
+            // Gestion des bords : si le serpent sort, il réapparaît de l'autre côté
+            newHeadX = (newHeadX > GAME_AREA_WIDTH) ? 0 : ((newHeadX < 0) ? GAME_AREA_WIDTH : newHeadX);
+            newHeadY = (newHeadY > GAME_AREA_HEIGHT) ? 0 : ((newHeadY < 0) ? GAME_AREA_HEIGHT : newHeadY);
+
+            // Ajoute la nouvelle tête
+            snakeArray.push({ "x": newHeadX, "y": newHeadY });
+
+            // Si le serpent est trop long, on supprime la queue
+            if (snakeArray.length > maxLength) {
+                snakeArray.splice(0, 1);
+            }
+
+            // Vérifie si le serpent se mord lui-même
+            let isCollision = false;
+            for (let i = 0; i < snakeArray.length - 1; i++) {
+                if (newHeadX === snakeArray[i].x && newHeadY === snakeArray[i].y) {
+                    isCollision = true;
+                }
+            }
+            return isCollision;
+        }
+
+        // Boucle de déplacement du serpent
+        function moveSnake() {
+            isGameOver = growSnake(snake, currentDirection, snakeLength);
+            canMove = true;
+
+            // Vérifie si le serpent a mangé la nourriture
+            if (Math.abs(snake[snake.length - 1].x - foodPosition.x) < ELEMENT_WIDTH &&
+                Math.abs(snake[snake.length - 1].y - foodPosition.y) < ELEMENT_HEIGHT) {
+                snakeLength += 5;
+                playerScore += 100;
+                placeFood();
+                document.getElementById("infoScore").value = playerScore;
+            }
+
+            // Met à jour l'affichage
+            renderGame();
+
+            // Gestion de la boucle de jeu
+            if (!isPaused) {
+                if (!isGameOver) {
+                    gameTimer = setTimeout(moveSnake, 101 - gameSpeed);
+                } else {
+                    alert("Perdu !");
+                }
+            }
+        }
+
+        // Affiche le serpent et la nourriture
+        function renderGame() {
+            let gameHTML = "";
+
+            // Dessine le serpent
+            for (let i = 0; i < snake.length; i++) {
+                gameHTML += `<div style='position:absolute;left:${snake[i].x}px;top:${snake[i].y}px;background:#000000;width:${ELEMENT_WIDTH}px;height:${ELEMENT_HEIGHT}px;color:#FFFFFF'>&nbsp;</div>`;
+            }
+
+            // Dessine la nourriture
+            gameHTML += `<div style='position:absolute;left:${foodPosition.x}px;top:${foodPosition.y}px;background:#FFE0FF;width:${ELEMENT_WIDTH}px;height:${ELEMENT_HEIGHT}px;'></div>`;
+
+            // Met à jour le plateau
+            document.getElementById("plateau").innerHTML = gameHTML;
+        }
+
+        // Gère les touches du clavier pour les déplacements
+        function handleKeyPress(event) {
+            let keyCode = window.event ? event.keyCode : event.which;
+
+            if (canMove && !isPaused) {
+                switch (keyCode) {
+                    case 37: // Flèche gauche
+                        if (currentDirection !== RIGHT) {
+                            canMove = false;
+                            currentDirection = LEFT;
+                        }
+                        break;
+                    case 38: // Flèche haut
+                        if (currentDirection !== DOWN) {
+                            canMove = false;
+                            currentDirection = UP;
+                        }
+                        break;
+                    case 39: // Flèche droite
+                        if (currentDirection !== LEFT) {
+                            canMove = false;
+                            currentDirection = RIGHT;
+                        }
+                        break;
+                    case 40: // Flèche bas
+                        if (currentDirection !== UP) {
+                            canMove = false;
+                            currentDirection = DOWN;
+                        }
+                        break;
+                }
+            }
+        }
+    </script>
+</head>
+
+<body onload="initGame();" onkeydown="handleKeyPress(event)">
+    <center>
+        <br><br>
+        <b>SnAckY V1.0</b>
+        <br><br>
+        <table cellpadding="0" cellspacing="0" style="width:372px;">
+            <tr>
+                <td style="text-align:center;">
+                    Score&nbsp;<input type="text" value="0" id="infoScore">
+                    <br><br>
+                    <button onclick="if (!isGameOver) { isPaused = !isPaused; if (!isPaused) moveSnake(); this.innerHTML = (isPaused) ? '*Reprendre*' : 'Pause'; }">
+                        Pause
+                    </button>&nbsp;
+                    <button onclick="isPaused = true; if (isGameOver || confirm('Recommencer ?')) { clearTimeout(gameTimer); initGame(); } else { isPaused = false; moveSnake(); }">
+                        Start
+                    </button>&nbsp;
+                    Vitesse&nbsp;
+                    <select onchange="gameSpeed = this.value; this.blur();">
+                        <option value="100">La plus rapide</option>
+                        <option value="75">Rapide</option>
+                        <option value="50" selected>Normale</option>
+                        <option value="25">Lente</option>
+                        <option value="0">La plus lente</option>
+                    </select>
+                    <br><br>
+                </td>
+            </tr>
+            <tr>
+                <td>
+                    <div id="plateau"></div>
+                </td>
+            </tr>
+        </table>
+    </center>
+</body>
+</html>
